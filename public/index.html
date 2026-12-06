@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseRadar Quant — Radar Pré-Spike GainX &amp; PainX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090D14',
+            slatepanel: '#111827',
+            slateborder: '#1E293B',
+            cyanquant: '#06B6D4',
+            gainx: '#10B981',
+            painx: '#EF4444',
+            watchamber: '#F59E0B',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #090D14;
+      color: #E2E8F0;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .panel {
+      background-color: #111827;
+      border: 1px solid #1E293B;
+    }
+    .panel-quiet {
+      background-color: #0D131F;
+      border: 1px solid #172030;
+    }
+    .alert-gainx {
+      background-color: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+    }
+    .alert-painx {
+      background-color: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+    }
+    .watch-card {
+      background-color: rgba(245, 158, 11, 0.05);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .smooth-t {
+      transition: transform 150ms ease, opacity 150ms ease, border-color 150ms ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .smooth-t, * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090D14; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-cyanquant/20 selection:text-cyanquant">
+
+  <!-- HEADER (3 ZONES: App Name · 4 Views · Primary Controls) -->
+  <header class="sticky top-0 z-30 bg-[#090D14]/95 backdrop-blur border-b border-slateborder">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Zone 1: Brand & Live Status -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="w-2 h-2 rounded-full bg-cyanquant" id="header-pulse-dot"></span>
+          <span class="font-semibold tracking-tight text-sm sm:text-base text-slate-100 whitespace-nowrap">PulseRadar Quant</span>
+        </div>
+        <span class="hidden md:inline-block text-xs text-slate-500 tabular truncate" id="header-status-meta">Simulateur ×1 · 8 actifs</span>
+      </div>
+
+      <!-- Zone 2: 4 Navigation Views -->
+      <nav class="hidden lg:flex items-center gap-1" aria-label="Vues principales">
+        <button data-view="radar" class="nav-btn px-3 py-1.5 rounded text-xs font-medium smooth-t text-cyanquant bg-cyanquant/10">Radar</button>
+        <button data-view="analysis" class="nav-btn px-3 py-1.5 rounded text-xs font-medium smooth-t text-slate-400 hover:text-slate-200">Analyse M1</button>
+        <button data-view="paper" class="nav-btn px-3 py-1.5 rounded text-xs font-medium smooth-t text-slate-400 hover:text-slate-200">
+          Paper-Trading <span id="nav-open-count" class="ml-1 tabular text-[11px] text-slate-400">(0)</span>
+        </button>
+        <button data-view="bridge" class="nav-btn px-3 py-1.5 rounded text-xs font-medium smooth-t text-slate-400 hover:text-slate-200">Pont MT5</button>
+      </nav>
+
+      <!-- Zone 3: Primary Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Speed Selector -->
+        <div class="hidden sm:flex items-center bg-slatepanel border border-slateborder rounded p-0.5 text-xs tabular">
+          <button data-speed="0" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-slate-200" title="Pause">❚❚</button>
+          <button data-speed="1" class="speed-btn px-2 py-1 rounded bg-cyanquant/15 text-cyanquant font-medium">×1</button>
+          <button data-speed="5" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-slate-200">×5</button>
+          <button data-speed="15" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-slate-200">×15</button>
+        </div>
+
+        <!-- Force Compression -->
+        <button id="btn-force-compression" class="px-2.5 py-1.5 rounded text-xs font-medium bg-slatepanel border border-slateborder text-slate-200 hover:border-cyanquant/60 hover:text-cyanquant smooth-t flex items-center gap-1.5" title="Injecter une compression sur un indice pour tester l'alerte">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-watchamber"></i>
+          <span class="hidden sm:inline">Forcer Compression</span>
+        </button>
+
+        <!-- Mute Toggle -->
+        <button id="btn-mute" class="p-1.5 rounded bg-slatepanel border border-slateborder text-slate-300 hover:text-cyanquant smooth-t" title="Couper / Activer l'alarme sonore" aria-label="Son">
+          <i data-lucide="volume-2" class="w-4 h-4" id="icon-sound"></i>
+        </button>
+
+        <!-- Settings Drawer Trigger -->
+        <button id="btn-open-settings" class="px-2.5 py-1.5 rounded text-xs font-medium bg-cyanquant/15 border border-cyanquant/40 text-cyanquant hover:bg-cyanquant/25 smooth-t flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Réglages</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile / Tablet Navigation Bar -->
+    <div class="lg:hidden border-t border-slateborder px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+      <div class="flex items-center gap-1">
+        <button data-view="radar" class="nav-btn px-2.5 py-1 rounded text-xs font-medium text-cyanquant bg-cyanquant/10 whitespace-nowrap">Radar</button>
+        <button data-view="analysis" class="nav-btn px-2.5 py-1 rounded text-xs font-medium text-slate-400 whitespace-nowrap">Analyse M1</button>
+        <button data-view="paper" class="nav-btn px-2.5 py-1 rounded text-xs font-medium text-slate-400 whitespace-nowrap">Paper-Trading</button>
+        <button data-view="bridge" class="nav-btn px-2.5 py-1 rounded text-xs font-medium text-slate-400 whitespace-nowrap">Pont MT5</button>
+      </div>
+      <div class="flex sm:hidden items-center bg-slatepanel border border-slateborder rounded p-0.5 text-[11px] tabular shrink-0">
+        <button data-speed="0" class="speed-btn px-1.5 py-0.5 rounded text-slate-400">❚❚</button>
+        <button data-speed="1" class="speed-btn px-1.5 py-0.5 rounded bg-cyanquant/15 text-cyanquant">×1</button>
+        <button data-speed="5" class="speed-btn px-1.5 py-0.5 rounded text-slate-400">×5</button>
+        <button data-speed="15" class="speed-btn px-1.5 py-0.5 rounded text-slate-400">×15</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- VIEW 1: RADAR (MODE VEILLE SILENCIEUSE & ALERTES) -->
+    <section id="view-radar" class="view-section space-y-4">
+      <!-- Top Telemetry Strip -->
+      <div class="panel rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">État global :</span>
+            <span id="radar-global-state" class="font-medium text-slate-300">● Veille silencieuse</span>
+          </div>
+          <span class="text-slate-700">·</span>
+          <div>
+            <span class="text-slate-400">Alertes actives :</span>
+            <span id="radar-alert-count" class="tabular font-semibold text-slate-200 ml-1">0</span>
+          </div>
+          <span class="text-slate-700">·</span>
+          <div>
+            <span class="text-slate-400">Surveillance :</span>
+            <span id="radar-watch-count" class="tabular font-semibold text-watchamber ml-1">0</span>
+          </div>
+          <span class="text-slate-700">·</span>
+          <div>
+            <span class="text-slate-400">Lot défaut :</span>
+            <span id="radar-lot-display" class="tabular text-slate-200 ml-1">0.01</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="radar-filter" class="text-slate-400">Filtre :</label>
+          <select id="radar-filter" class="bg-obsidian border border-slateborder rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyanquant">
+            <option value="ALL">Tous (8)</option>
+            <option value="GAINX">GainX uniquement</option>
+            <option value="PAINX">PainX uniquement</option>
+            <option value="ACTIVE">Alertes &amp; Surveillance</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Active Pre-Spike Signal Spotlight (Shown only when >=1 asset is in PRE_SPIKE) -->
+      <div id="active-signals-container" class="hidden space-y-3"></div>
+
+      <!-- Quiet Radar Grid -->
+      <div id="radar-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- VIEW 2: ANALYSE M1 (MICRO-STRUCTURE & GRAPHIQUE) -->
+    <section id="view-analysis" class="view-section hidden space-y-4">
+      <div class="panel rounded-md p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="analysis-symbol-select" class="text-xs text-slate-400">Indice inspecté</label>
+          <select id="analysis-symbol-select" class="bg-obsidian border border-slateborder rounded px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:outline-none focus:border-cyanquant"></select>
+          <span id="analysis-status-badge" class="text-xs font-medium text-slate-400">● Veille</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs tabular">
+          <div><span class="text-slate-500">Prix :</span> <span id="an-price" class="text-slate-100 font-semibold">—</span></div>
+          <div><span class="text-slate-500">Ticks :</span> <span id="an-ticks" class="text-slate-200">—</span></div>
+          <div><span class="text-slate-500">RSI(7) :</span> <span id="an-rsi" class="text-slate-200">—</span></div>
+          <div><span class="text-slate-500">ATR(5) :</span> <span id="an-atr" class="text-slate-200">—</span></div>
+          <div><span class="text-slate-500">Tension :</span> <span id="an-tension" class="text-cyanquant font-semibold">—</span></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-4 gap-4">
+        <!-- Main Interactive Vector Canvas Chart -->
+        <div class="xl:col-span-3 panel rounded-md p-3 sm:p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-300">Bougies M1 · Courbe Tick · Niveaux Entrée / SL / TP</span>
+            <span class="text-slate-500 tabular" id="an-candle-count">0 bougies M1</span>
+          </div>
+          <div class="relative h-72 sm:h-80 w-full">
+            <canvas id="chart-m1" class="w-full h-full block"></canvas>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slateborder">
+            <div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                <span>RSI(7) M1</span>
+                <span class="tabular" id="an-rsi-bounds">Seuils : 28 / 72</span>
+              </div>
+              <div class="relative h-24 w-full">
+                <canvas id="chart-rsi" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                <span>ATR(5) M1 &amp; Compression</span>
+                <span class="tabular" id="an-atr-pct">Percentile : —</span>
+              </div>
+              <div class="relative h-24 w-full">
+                <canvas id="chart-atr" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side Trade Plan & Compression Breakdown -->
+        <div class="panel rounded-md p-4 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <h3 class="text-sm font-semibold text-slate-100">Plan de Trade Calculé</h3>
+            <div id="an-plan-box" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="pt-3 border-t border-slateborder space-y-2">
+            <button id="btn-an-force" class="w-full py-2 px-3 rounded text-xs font-medium bg-slatepanel border border-slateborder hover:border-watchamber text-slate-200 smooth-t">
+              Tester compression sur cet indice
+            </button>
+            <button id="btn-an-paper" class="w-full py-2 px-3 rounded text-xs font-medium bg-cyanquant/15 border border-cyanquant/40 text-cyanquant hover:bg-cyanquant/25 smooth-t">
+              Ouvrir en Paper-Trade
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: PAPER-TRADING -->
+    <section id="view-paper" class="view-section hidden space-y-4">
+      <!-- Session Metrics -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="panel rounded-md p-3">
+          <div class="text-[11px] text-slate-400">PnL Net Session</div>
+          <div id="pt-net-pnl" class="text-lg font-semibold tabular text-slate-100 mt-0.5">$0.00</div>
+        </div>
+        <div class="panel rounded-md p-3">
+          <div class="text-[11px] text-slate-400">PnL Latent (Ouvert)</div>
+          <div id="pt-open-pnl" class="text-lg font-semibold tabular text-slate-100 mt-0.5">$0.00</div>
+        </div>
+        <div class="panel rounded-md p-3">
+          <div class="text-[11px] text-slate-400">Taux de Réussite</div>
+          <div id="pt-winrate" class="text-lg font-semibold tabular text-slate-100 mt-0.5">0.0%</div>
+        </div>
+        <div class="panel rounded-md p-3">
+          <div class="text-[11px] text-slate-400">Facteur de Profit</div>
+          <div id="pt-pf" class="text-lg font-semibold tabular text-slate-100 mt-0.5">0.00</div>
+        </div>
+        <div class="panel rounded-md p-3 col-span-2 lg:col-span-1 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400">Trades Clôturés</div>
+            <div id="pt-closed-count" class="text-lg font-semibold tabular text-slate-100 mt-0.5">0</div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <button id="btn-export-csv" class="px-2.5 py-1 rounded text-[11px] font-medium bg-obsidian border border-slateborder text-slate-300 hover:border-cyanquant hover:text-cyanquant smooth-t">Export CSV</button>
+            <button id="btn-clear-history" class="px-2.5 py-1 rounded text-[11px] font-medium bg-obsidian border border-slateborder text-slate-400 hover:text-painx smooth-t">Réinitialiser</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Open Positions -->
+      <div class="panel rounded-md overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slateborder flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Positions Ouvertes</h3>
+          <span class="text-xs text-slate-500 tabular" id="pt-open-badge">0 active(s)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-obsidian/60 text-slate-400 border-b border-slateborder">
+              <tr>
+                <th class="px-4 py-2 font-medium">Indice</th>
+                <th class="px-4 py-2 font-medium">Sens</th>
+                <th class="px-4 py-2 font-medium">Lot</th>
+                <th class="px-4 py-2 font-medium">Entrée</th>
+                <th class="px-4 py-2 font-medium">Actuel</th>
+                <th class="px-4 py-2 font-medium">SL / TP</th>
+                <th class="px-4 py-2 font-medium">PnL Latent</th>
+                <th class="px-4 py-2 font-medium text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="pt-open-tbody" class="divide-y divide-slateborder/60 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Closed History -->
+      <div class="panel rounded-md overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slateborder flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Journal des Trades Clôturés</h3>
+          <span class="text-xs text-slate-500">Exécution automatique sur Spike (TP) ou Dérive (SL)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-obsidian/60 text-slate-400 border-b border-slateborder">
+              <tr>
+                <th class="px-4 py-2 font-medium">Heure Clôture</th>
+                <th class="px-4 py-2 font-medium">Indice</th>
+                <th class="px-4 py-2 font-medium">Sens</th>
+                <th class="px-4 py-2 font-medium">Entrée → Sortie</th>
+                <th class="px-4 py-2 font-medium">Motif</th>
+                <th class="px-4 py-2 font-medium text-right">PnL Réalisé</th>
+              </tr>
+            </thead>
+            <tbody id="pt-closed-tbody" class="divide-y divide-slateborder/60 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: PONT PYTHON MT5 -->
+    <section id="view-bridge" class="view-section hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Config & Steps -->
+        <div class="panel rounded-md p-4 space-y-4">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Passerelle MetaTrader 5</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Connectez votre terminal MT5 local via le serveur Express et le script Python fournis dans l'archive projet, ou importez un export CSV/JSON de ticks pour l'analyser ici.
+            </p>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <label for="bridge-url-input" class="block text-slate-400 mb-1">URL du serveur local</label>
+              <input id="bridge-url-input" type="text" value="https://votre-passerelle-mt5.exemple/api/ticks" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-200 focus:outline-none focus:border-cyanquant" />
+            </div>
+            <div>
+              <label for="bridge-token-input" class="block text-slate-400 mb-1">Jeton Bearer (MT5_BRIDGE_TOKEN)</label>
+              <div class="flex gap-1.5">
+                <input id="bridge-token-input" type="text" class="flex-1 bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-200 focus:outline-none focus:border-cyanquant" />
+                <button id="btn-regen-token" class="px-2.5 py-1.5 rounded bg-obsidian border border-slateborder text-slate-300 hover:text-cyanquant smooth-t" title="Générer un nouveau jeton">Régénérer</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slateborder space-y-2 text-xs text-slate-300">
+            <div class="font-semibold text-slate-200">Installation en 3 étapes</div>
+            <ol class="list-decimal list-inside space-y-1.5 text-slate-400">
+              <li>Installez <code class="text-cyanquant">pip install MetaTrader5 requests</code> sur votre poste Windows avec MT5 ouvert.</li>
+              <li>Définissez <code class="text-cyanquant">MT5_BRIDGE_TOKEN</code> dans votre environnement et lancez le serveur Node.js local.</li>
+              <li>Exécutez <code class="text-cyanquant">python mt5_bridge.py</code> pour diffuser les ticks en direct.</li>
+            </ol>
+          </div>
+
+          <!-- Offline / Preview CSV/JSON Tick Import -->
+          <div class="pt-3 border-t border-slateborder space-y-2">
+            <div class="text-xs font-semibold text-slate-200">Importer des ticks MT5 (CSV / JSON)</div>
+            <p class="text-[11px] text-slate-400">Format attendu : <code class="text-slate-300">symbol,bid,ask</code> ou tableau JSON.</p>
+            <input id="tick-import-file" type="file" accept=".csv,.json,.txt" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-slateborder file:text-xs file:font-medium file:bg-obsidian file:text-cyanquant hover:file:border-cyanquant cursor-pointer" />
+            <div id="import-status" class="text-[11px] text-slate-400 tabular">Aucun fichier importé.</div>
+          </div>
+        </div>
+
+        <!-- Generated Python Script -->
+        <div class="lg:col-span-2 panel rounded-md flex flex-col overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-slateborder flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-200">Script Python prêt à l'emploi (<span class="tabular text-cyanquant">mt5_bridge.py</span>)</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-copy-python" class="px-2.5 py-1 rounded text-xs font-medium bg-obsidian border border-slateborder text-slate-200 hover:border-cyanquant hover:text-cyanquant smooth-t">Copier</button>
+              <button id="btn-download-python" class="px-2.5 py-1 rounded text-xs font-medium bg-cyanquant/15 border border-cyanquant/40 text-cyanquant hover:bg-cyanquant/25 smooth-t">Télécharger .py</button>
+            </div>
+          </div>
+          <pre id="python-script-preview" class="p-4 text-xs tabular text-slate-300 bg-obsidian/80 overflow-x-auto flex-1 leading-relaxed"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SETTINGS SLIDE-OVER DRAWER -->
+  <div id="settings-backdrop" class="fixed inset-0 z-40 bg-black/60 hidden"></div>
+  <aside id="settings-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-slatepanel border-l border-slateborder transform translate-x-full smooth-t flex flex-col">
+    <div class="px-5 py-4 border-b border-slateborder flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-100">Réglages Algorithmiques Complets</h2>
+        <p class="text-[11px] text-slate-400">Calcul unifié pour le simulateur et le flux MT5</p>
+      </div>
+      <button id="btn-close-settings" class="p-1.5 rounded text-slate-400 hover:text-slate-100" aria-label="Fermer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+      <!-- Tick Multipliers -->
+      <div class="space-y-3">
+        <div class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Compteur de Ticks sans Spike</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="set-watch-mult" class="block text-slate-400 mb-1">Seuil Surveillance (× Moy.)</label>
+            <input id="set-watch-mult" type="number" step="0.05" min="0.5" max="2.0" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div>
+            <label for="set-alert-mult" class="block text-slate-400 mb-1">Seuil Pré-Spike (× Moy.)</label>
+            <input id="set-alert-mult" type="number" step="0.05" min="0.8" max="3.0" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+        </div>
+      </div>
+
+      <!-- RSI & ATR Compression -->
+      <div class="space-y-3 pt-4 border-t border-slateborder">
+        <div class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Filtres de Compression M1</div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="set-gainx-rsi" class="block text-slate-400 mb-1">RSI(7) Max GainX</label>
+            <input id="set-gainx-rsi" type="number" min="10" max="50" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div>
+            <label for="set-painx-rsi" class="block text-slate-400 mb-1">RSI(7) Min PainX</label>
+            <input id="set-painx-rsi" type="number" min="50" max="90" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div>
+            <label for="set-atr-pct" class="block text-slate-400 mb-1">ATR(5) Pct Max %</label>
+            <input id="set-atr-pct" type="number" min="10" max="90" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Risk & Execution -->
+      <div class="space-y-3 pt-4 border-t border-slateborder">
+        <div class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Gestion du Risque &amp; Plan de Trade</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="set-lot" class="block text-slate-400 mb-1">Taille de Lot</label>
+            <input id="set-lot" type="number" step="0.01" min="0.01" max="10" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div>
+            <label for="set-sl-mode" class="block text-slate-400 mb-1">Calcul Stop-Loss</label>
+            <select id="set-sl-mode" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 text-slate-100">
+              <option value="fixed">Points fixes</option>
+              <option value="atr">Dynamique (1.2 × ATR)</option>
+            </select>
+          </div>
+          <div>
+            <label for="set-sl-points" class="block text-slate-400 mb-1">Distance SL (Points)</label>
+            <input id="set-sl-points" type="number" step="0.5" min="1" max="50" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div>
+            <label for="set-tp-mult" class="block text-slate-400 mb-1">Ratio TP (× Spike Moy.)</label>
+            <input id="set-tp-mult" type="number" step="0.05" min="0.3" max="2.0" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div>
+            <label for="set-limit-offset" class="block text-slate-400 mb-1">Décalage Limite (Pts)</label>
+            <input id="set-limit-offset" type="number" step="0.2" min="0" max="10" class="w-full bg-obsidian border border-slateborder rounded px-2.5 py-1.5 tabular text-slate-100" />
+          </div>
+          <div class="flex items-end">
+            <label class="flex items-center gap-2 cursor-pointer py-1.5">
+              <input id="set-auto-paper" type="checkbox" class="rounded bg-obsidian border-slateborder text-cyanquant focus:ring-0" />
+              <span class="text-slate-300">Auto Paper-Trade</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio Settings -->
+      <div class="space-y-3 pt-4 border-t border-slateborder">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Alarme Sonore Web Audio</span>
+          <div class="flex gap-2">
+            <button id="btn-test-gainx-sound" class="px-2 py-1 rounded bg-gainx/15 text-gainx text-[11px] font-medium">Test GainX</button>
+            <button id="btn-test-painx-sound" class="px-2 py-1 rounded bg-painx/15 text-painx text-[11px] font-medium">Test PainX</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-slate-400">Volume</span>
+          <input id="set-volume" type="range" min="0" max="1" step="0.05" class="flex-1 accent-cyanquant" />
+          <span id="set-volume-label" class="tabular text-slate-300 w-9 text-right">60%</span>
+        </div>
+      </div>
+
+      <!-- Active Indices Selection -->
+      <div class="space-y-2.5 pt-4 border-t border-slateborder">
+        <div class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Indices Surveillés</div>
+        <div id="settings-indices-list" class="grid grid-cols-2 gap-2"></div>
+      </div>
+    </div>
+
+    <div class="px-5 py-3 border-t border-slateborder flex items-center justify-between gap-2 bg-obsidian/50">
+      <button id="btn-reset-settings" class="px-3 py-1.5 rounded text-xs text-slate-400 hover:text-slate-200">Défaut</button>
+      <button id="btn-save-settings" class="px-4 py-1.5 rounded text-xs font-medium bg-cyanquant text-obsidian hover:bg-cyanquant/90 smooth-t">Appliquer</button>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURATION & DEFAULT SETTINGS
+      // =========================================================================
+      const INDEX_CONFIGS = [
+        { symbol: 'GainX 400',  family: 'GAINX', avgTicks: 400,  basePrice: 4250.00, avgSpikeAmp: 14.5, drift: -0.022 },
+        { symbol: 'GainX 800',  family: 'GAINX', avgTicks: 800,  basePrice: 6120.00, avgSpikeAmp: 24.0, drift: -0.020 },
+        { symbol: 'GainX 999',  family: 'GAINX', avgTicks: 999,  basePrice: 7840.00, avgSpikeAmp: 31.0, drift: -0.019 },
+        { symbol: 'GainX 1200', family: 'GAINX', avgTicks: 1200, basePrice: 9350.00, avgSpikeAmp: 38.5, drift: -0.018 },
+        { symbol: 'PainX 400',  family: 'PAINX', avgTicks: 400,  basePrice: 3890.00, avgSpikeAmp: 14.5, drift:  0.022 },
+        { symbol: 'PainX 800',  family: 'PAINX', avgTicks: 800,  basePrice: 5410.00, avgSpikeAmp: 24.0, drift:  0.020 },
+        { symbol: 'PainX 999',  family: 'PAINX', avgTicks: 999,  basePrice: 7180.00, avgSpikeAmp: 31.0, drift:  0.019 },
+        { symbol: 'PainX 1200', family: 'PAINX', avgTicks: 1200, basePrice: 8620.00, avgSpikeAmp: 38.5, drift:  0.018 }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        watchMultiplier: 0.90,
+        alertMultiplier: 1.15,
+        gainxMaxRsi: 28,
+        painxMinRsi: 72,
+        atrPercentileMax: 40,
+        lotSize: 0.01,
+        slMode: 'fixed',
+        slFixedPoints: 4.5,
+        tpMultiplier: 0.85,
+        limitOffsetPoints: 0.8,
+        autoPaperTrade: false,
+        soundEnabled: true,
+        soundVolume: 0.6,
+        enabledIndices: INDEX_CONFIGS.reduce((acc, c) => { acc[c.symbol] = true; return acc; }, {})
+      };
+
+      const STORAGE_KEYS = {
+        SETTINGS: 'pulseradar_settings_v1',
+        PAPER: 'pulseradar_paper_v1',
+        TOKEN: 'pulseradar_mt5_token_v1'
+      };
+
+      function safeLoadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeSaveJSON(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) { /* ignore storage errors in restricted environments */ }
+      }
+
+      function generateRandomToken() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        let out = 'prq_';
+        for (let i = 0; i < 24; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+      let settings = Object.assign({}, DEFAULT_SETTINGS, safeLoadJSON(STORAGE_KEYS.SETTINGS, {}));
+      settings.enabledIndices = Object.assign({}, DEFAULT_SETTINGS.enabledIndices, settings.enabledIndices || {});
+
+      let paperState = safeLoadJSON(STORAGE_KEYS.PAPER, { open: [], closed: [] });
+      if (!Array.isArray(paperState.open)) paperState.open = [];
+      if (!Array.isArray(paperState.closed)) paperState.closed = [];
+
+      let mt5Token = safeLoadJSON(STORAGE_KEYS.TOKEN, null);
+      if (!mt5Token) {
+        mt5Token = generateRandomToken();
+        safeSaveJSON(STORAGE_KEYS.TOKEN, mt5Token);
+      }
+
+      let currentView = 'radar';
+      let simSpeed = 1;
+      let selectedAnalysisSymbol = 'GainX 400';
+      let radarFilter = 'ALL';
+      let audioCtx = null;
+      let simTimer = null;
+
+      const assets = {};
+
+      // =========================================================================
+      // 3. QUANTITATIVE ENGINE (RSI(7) WILDER, ATR(5), TENSION, TRADE PLAN)
+      // =========================================================================
+      function computeRSI7(candles) {
+        if (candles.length < 9) return 50;
+        const period = 7;
+        let gains = 0, losses = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = candles[i].close - candles[i - 1].close;
+          if (diff >= 0) gains += diff; else losses -= diff;
+        }
+        let avgGain = gains / period;
+        let avgLoss = losses / period;
+        for (let i = period + 1; i < candles.length; i++) {
+          const diff = candles[i].close - candles[i - 1].close;
+          const g = diff > 0 ? diff : 0;
+          const l = diff < 0 ? -diff : 0;
+          avgGain = (avgGain * (period - 1) + g) / period;
+          avgLoss = (avgLoss * (period - 1) + l) / period;
+        }
+        if (avgLoss === 0) return 100;
+        const rs = avgGain / avgLoss;
+        return 100 - (100 / (1 + rs));
+      }
+
+      function computeATR5Series(candles) {
+        const atrs = [];
+        if (candles.length < 2) return atrs;
+        const trs = [];
+        for (let i = 1; i < candles.length; i++) {
+          const c = candles[i];
+          const prevC = candles[i - 1].close;
+          const tr = Math.max(c.high - c.low, Math.abs(c.high - prevC), Math.abs(c.low - prevC));
+          trs.push(tr);
+        }
+        const period = 5;
+        if (trs.length < period) return atrs;
+        let sum = 0;
+        for (let i = 0; i < period; i++) sum += trs[i];
+        let atr = sum / period;
+        atrs.push(atr);
+        for (let i = period; i < trs.length; i++) {
+          atr = (atr * (period - 1) + trs[i]) / period;
+          atrs.push(atr);
+        }
+        return atrs;
+      }
+
+      function computePercentile(arr, val) {
+        if (!arr.length) return 50;
+        let count = 0;
+        for (let i = 0; i < arr.length; i++) {
+          if (arr[i] <= val) count++;
+        }
+        return Math.round((count / arr.length) * 100);
+      }
+
+      function buildTradePlan(asset) {
+        const isBuy = asset.family === 'GAINX';
+        const entry = asset.price;
+        const limitEntry = isBuy
+          ? Number((entry - settings.limitOffsetPoints).toFixed(2))
+          : Number((entry + settings.limitOffsetPoints).toFixed(2));
+
+        const slPoints = settings.slMode === 'atr'
+          ? Math.max(1.5, Number((asset.atr5 * 1.2).toFixed(2)))
+          : Number(settings.slFixedPoints);
+
+        const tpPoints = Number((asset.avgSpikeAmp * settings.tpMultiplier).toFixed(2));
+        const sl = isBuy ? Number((entry - slPoints).toFixed(2)) : Number((entry + slPoints).toFixed(2));
+        const tp = isBuy ? Number((entry + tpPoints).toFixed(2)) : Number((entry - tpPoints).toFixed(2));
+
+        const usdPerPoint = settings.lotSize * 10;
+        const riskUsd = Number((slPoints * usdPerPoint).toFixed(2));
+        const rewardUsd = Number((tpPoints * usdPerPoint).toFixed(2));
+        const rr = slPoints > 0 ? Number((tpPoints / slPoints).toFixed(2)) : 0;
+
+        return {
+          direction: isBuy ? 'BUY' : 'SELL',
+          label: isBuy ? 'ACHAT GainX' : 'VENTE PainX',
+          entry,
+          limitEntry,
+          sl,
+          tp,
+          slPoints,
+          tpPoints,
+          riskUsd,
+          rewardUsd,
+          rr
+        };
+      }
+
+      function evaluateAssetState(asset) {
+        const tickRatio = asset.ticksSinceSpike / asset.avgTicks;
+        const rsi = asset.rsi7;
+        const atrPct = asset.atrPercentile;
+
+        const isRsiExtreme = asset.family === 'GAINX'
+          ? rsi <= settings.gainxMaxRsi
+          : rsi >= settings.painxMinRsi;
+
+        const isAtrCompressed = atrPct <= settings.atrPercentileMax;
+
+        const tickScore = Math.min(1, tickRatio / settings.alertMultiplier) * 50;
+        let rsiScore = 0;
+        if (asset.family === 'GAINX') {
+          rsiScore = Math.max(0, Math.min(1, (50 - rsi) / Math.max(1, 50 - settings.gainxMaxRsi))) * 25;
+        } else {
+          rsiScore = Math.max(0, Math.min(1, (rsi - 50) / Math.max(1, settings.painxMinRsi - 50))) * 25;
+        }
+        const atrScore = Math.max(0, Math.min(1, (100 - atrPct) / Math.max(1, 100 - settings.atrPercentileMax))) * 25;
+        asset.tension = Math.min(100, Math.round(tickScore + rsiScore + atrScore));
+
+        const prevStatus = asset.status;
+
+        if (tickRatio >= settings.alertMultiplier && isRsiExtreme && isAtrCompressed) {
+          asset.status = 'PRE_SPIKE';
+          asset.signal = buildTradePlan(asset);
+          if (prevStatus !== 'PRE_SPIKE') {
+            onPreSpikeTriggered(asset);
+          }
+        } else if (tickRatio >= settings.watchMultiplier || (isRsiExtreme && isAtrCompressed && tickRatio >= 0.6)) {
+          asset.status = 'WATCH';
+          asset.signal = buildTradePlan(asset);
+        } else {
+          asset.status = 'IDLE';
+          asset.signal = buildTradePlan(asset);
+        }
+      }
+
+      // =========================================================================
+      // 4. INITIALIZATION & STOCHASTIC TICK ENGINE
+      // =========================================================================
+      function createInitialAsset(cfg) {
+        const asset = {
+          symbol: cfg.symbol,
+          family: cfg.family,
+          avgTicks: cfg.avgTicks,
+          avgSpikeAmp: cfg.avgSpikeAmp,
+          drift: cfg.drift,
+          price: cfg.basePrice,
+          ticksSinceSpike: Math.floor(Math.random() * cfg.avgTicks * 0.65),
+          tickBuffer: [],
+          candles: [],
+          currentCandle: null,
+          ticksInCurrentCandle: 0,
+          rsi7: 50,
+          rsiSeries: [],
+          atr5: 0.5,
+          atrSeries: [],
+          atrPercentile: 50,
+          tension: 0,
+          status: 'IDLE',
+          signal: null,
+          forcedCompressionTicks: 0
+        };
+
+        const ticksPerBar = 20;
+        for (let b = 0; b < 36; b++) {
+          for (let t = 0; t < ticksPerBar; t++) {
+            stepAssetPrice(asset, true);
+          }
+        }
+        evaluateAssetState(asset);
+        return asset;
+      }
+
+      function stepAssetPrice(asset, isWarmup = false) {
+        const isGainX = asset.family === 'GAINX';
+        let isSpike = false;
+
+        if (asset.forcedCompressionTicks > 0) {
+          asset.forcedCompressionTicks--;
+          const microNoise = (Math.random() - 0.5) * 0.04;
+          const push = isGainX ? -0.035 : 0.035;
+          asset.price = Number((asset.price + push + microNoise).toFixed(2));
+          asset.ticksSinceSpike++;
+        } else {
+          const ratio = asset.ticksSinceSpike / asset.avgTicks;
+          const spikeProb = ratio < 0.75 ? 0.0008 : (ratio < 1.1 ? 0.0028 : 0.012);
+          if (Math.random() < spikeProb) {
+            isSpike = true;
+            const amp = asset.avgSpikeAmp * (0.78 + Math.random() * 0.45);
+            asset.price = Number((asset.price + (isGainX ? amp : -amp)).toFixed(2));
+            asset.ticksSinceSpike = 0;
+          } else {
+            const noise = (Math.random() - 0.5) * 0.14;
+            asset.price = Number((asset.price + asset.drift + noise).toFixed(2));
+            asset.ticksSinceSpike++;
+          }
+        }
+
+        asset.tickBuffer.push(asset.price);
+        if (asset.tickBuffer.length > 180) asset.tickBuffer.shift();
+
+        if (!asset.currentCandle) {
+          asset.currentCandle = {
+            open: asset.price,
+            high: asset.price,
+            low: asset.price,
+            close: asset.price,
+            time: Date.now()
+          };
+          asset.ticksInCurrentCandle = 1;
+        } else {
+          asset.currentCandle.high = Math.max(asset.currentCandle.high, asset.price);
+          asset.currentCandle.low = Math.min(asset.currentCandle.low, asset.price);
+          asset.currentCandle.close = asset.price;
+          asset.ticksInCurrentCandle++;
+        }
+
+        if (asset.ticksInCurrentCandle >= 20) {
+          asset.candles.push(asset.currentCandle);
+          if (asset.candles.length > 60) asset.candles.shift();
+          asset.currentCandle = null;
+          asset.ticksInCurrentCandle = 0;
+
+          const allBars = asset.candles;
+          asset.rsi7 = Number(computeRSI7(allBars).toFixed(1));
+          asset.rsiSeries.push(asset.rsi7);
+          if (asset.rsiSeries.length > 45) asset.rsiSeries.shift();
+
+          const atrArr = computeATR5Series(allBars);
+          if (atrArr.length > 0) {
+            asset.atr5 = Number(atrArr[atrArr.length - 1].toFixed(3));
+            asset.atrSeries = atrArr.slice(-45);
+            asset.atrPercentile = computePercentile(atrArr.slice(-30), asset.atr5);
+          }
+        } else {
+          const previewBars = asset.candles.concat([asset.currentCandle]);
+          if (previewBars.length >= 10) {
+            asset.rsi7 = Number(computeRSI7(previewBars).toFixed(1));
+            const atrArr = computeATR5Series(previewBars);
+            if (atrArr.length > 0) {
+              asset.atr5 = Number(atrArr[atrArr.length - 1].toFixed(3));
+              asset.atrPercentile = computePercentile(atrArr.slice(-30), asset.atr5);
+            }
+          }
+        }
+
+        if (!isWarmup) {
+          evaluateAssetState(asset);
+          updateOpenPaperTradesForSymbol(asset.symbol, asset.price, isSpike);
+        }
+      }
+
+      function ingestExternalTick(symbol, price) {
+        const asset = assets[symbol];
+        if (!asset || !Number.isFinite(price)) return;
+        const diff = Math.abs(price - asset.price);
+        const isSpike = diff >= asset.avgSpikeAmp * 0.45;
+        asset.price = Number(price.toFixed(2));
+        if (isSpike) asset.ticksSinceSpike = 0; else asset.ticksSinceSpike++;
+
+        asset.tickBuffer.push(asset.price);
+        if (asset.tickBuffer.length > 180) asset.tickBuffer.shift();
+
+        if (!asset.currentCandle) {
+          asset.currentCandle = { open: asset.price, high: asset.price, low: asset.price, close: asset.price, time: Date.now() };
+          asset.ticksInCurrentCandle = 1;
+        } else {
+          asset.currentCandle.high = Math.max(asset.currentCandle.high, asset.price);
+          asset.currentCandle.low = Math.min(asset.currentCandle.low, asset.price);
+          asset.currentCandle.close = asset.price;
+          asset.ticksInCurrentCandle++;
+        }
+        if (asset.ticksInCurrentCandle >= 20) {
+          asset.candles.push(asset.currentCandle);
+          if (asset.candles.length > 60) asset.candles.shift();
+          asset.currentCandle = null;
+          asset.ticksInCurrentCandle = 0;
+          asset.rsi7 = Number(computeRSI7(asset.candles).toFixed(1));
+          asset.rsiSeries.push(asset.rsi7);
+          if (asset.rsiSeries.length > 45) asset.rsiSeries.shift();
+          const atrArr = computeATR5Series(asset.candles);
+          if (atrArr.length > 0) {
+            asset.atr5 = Number(atrArr[atrArr.length - 1].toFixed(3));
+            asset.atrSeries = atrArr.slice(-45);
+            asset.atrPercentile = computePercentile(atrArr.slice(-30), asset.atr5);
+          }
+        }
+        evaluateAssetState(asset);
+        updateOpenPaperTradesForSymbol(asset.symbol, asset.price, isSpike);
+      }
+
+      function forceCompressionOnSymbol(targetSymbol) {
+        const enabledList = INDEX_CONFIGS.filter(c => settings.enabledIndices[c.symbol]);
+        if (!enabledList.length) return;
+        const sym = targetSymbol || enabledList[Math.floor(Math.random() * enabledList.length)].symbol;
+        const asset = assets[sym];
+        if (!asset) return;
+
+        asset.ticksSinceSpike = Math.ceil(asset.avgTicks * (settings.alertMultiplier + 0.08));
+        asset.forcedCompressionTicks = 0;
+        const isGainX = asset.family === 'GAINX';
+        const step = isGainX ? -0.18 : 0.18;
+        for (let b = 0; b < 8; b++) {
+          const open = asset.price;
+          const close = Number((open + step).toFixed(2));
+          const high = Number((Math.max(open, close) + 0.04).toFixed(2));
+          const low = Number((Math.min(open, close) - 0.04).toFixed(2));
+          asset.candles.push({ open, high, low, close, time: Date.now() });
+          if (asset.candles.length > 60) asset.candles.shift();
+          asset.price = close;
+          asset.tickBuffer.push(close);
+          if (asset.tickBuffer.length > 180) asset.tickBuffer.shift();
+        }
+        asset.currentCandle = null;
+        asset.ticksInCurrentCandle = 0;
+        asset.rsi7 = Number(computeRSI7(asset.candles).toFixed(1));
+        asset.rsiSeries.push(asset.rsi7);
+        const atrArr = computeATR5Series(asset.candles);
+        if (atrArr.length > 0) {
+          asset.atr5 = Number(atrArr[atrArr.length - 1].toFixed(3));
+          asset.atrSeries = atrArr.slice(-45);
+          asset.atrPercentile = computePercentile(atrArr.slice(-30), asset.atr5);
+        }
+        evaluateAssetState(asset);
+        renderAll();
+        showToast(`Compression injectée sur ${sym}`, 'info');
+      }
+
+      // =========================================================================
+      // 5. WEB AUDIO SYNTHESIZED ALERTS
+      // =========================================================================
+      function ensureAudioContext() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      function playAlertTone(family) {
+        if (!settings.soundEnabled) return;
+        ensureAudioContext();
+        if (!audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const vol = Math.max(0.01, Number(settings.soundVolume) * 0.25);
+          const freqs = family === 'GAINX' ? [523.25, 783.99] : [392.00, 261.63];
+
+          freqs.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = family === 'GAINX' ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.14);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(vol, now + idx * 0.14 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.22);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.24);
+          });
+        } catch (e) { /* ignore */ }
+      }
+
+      function onPreSpikeTriggered(asset) {
+        playAlertTone(asset.family);
+        showToast(`◆ Alerte Pré-Spike : ${asset.symbol} (${asset.signal.label})`, asset.family === 'GAINX' ? 'gainx' : 'painx');
+        if (settings.autoPaperTrade) {
+          const alreadyOpen = paperState.open.some(t => t.symbol === asset.symbol);
+          if (!alreadyOpen) {
+            openPaperTrade(asset.symbol, true);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. PAPER-TRADING ENGINE
+      // =========================================================================
+      function openPaperTrade(symbol, isAuto = false) {
+        const asset = assets[symbol];
+        if (!asset) return;
+        const plan = asset.signal || buildTradePlan(asset);
+        const trade = {
+          id: 'pt_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          symbol: asset.symbol,
+          family: asset.family,
+          direction: plan.direction,
+          lot: settings.lotSize,
+          entry: asset.price,
+          current: asset.price,
+          sl: plan.sl,
+          tp: plan.tp,
+          pnl: 0,
+          openedAt: new Date().toLocaleTimeString('fr-FR', { hour12: false })
+        };
+        paperState.open.unshift(trade);
+        safeSaveJSON(STORAGE_KEYS.PAPER, paperState);
+        if (!isAuto) {
+          showToast(`Position ouverte : ${trade.direction} ${trade.symbol} @ ${trade.entry.toFixed(2)}`, 'info');
+        }
+        renderPaperTrading();
+        updateNavCounts();
+      }
+
+      function computeTradePnl(trade, price) {
+        const diff = trade.direction === 'BUY' ? (price - trade.entry) : (trade.entry - price);
+        return Number((diff * trade.lot * 10).toFixed(2));
+      }
+
+      function closePaperTrade(tradeId, exitPrice, reason) {
+        const idx = paperState.open.findIndex(t => t.id === tradeId);
+        if (idx === -1) return;
+        const trade = paperState.open[idx];
+        const finalPrice = exitPrice !== undefined ? exitPrice : trade.current;
+        const realizedPnl = computeTradePnl(trade, finalPrice);
+        paperState.open.splice(idx, 1);
+        paperState.closed.unshift({
+          id: trade.id,
+          symbol: trade.symbol,
+          direction: trade.direction,
+          lot: trade.lot,
+          entry: trade.entry,
+          exit: finalPrice,
+          reason: reason,
+          pnl: realizedPnl,
+          closedAt: new Date().toLocaleTimeString('fr-FR', { hour12: false })
+        });
+        if (paperState.closed.length > 100) paperState.closed.pop();
+        safeSaveJSON(STORAGE_KEYS.PAPER, paperState);
+      }
+
+      function updateOpenPaperTradesForSymbol(symbol, price) {
+        let changed = false;
+        const toClose = [];
+        for (let i = 0; i < paperState.open.length; i++) {
+          const t = paperState.open[i];
+          if (t.symbol !== symbol) continue;
+          t.current = price;
+          t.pnl = computeTradePnl(t, price);
+          changed = true;
+          if (t.direction === 'BUY') {
+            if (price >= t.tp) toClose.push({ id: t.id, price: t.tp, reason: 'TP (Spike)' });
+            else if (price <= t.sl) toClose.push({ id: t.id, price: t.sl, reason: 'SL (Dérive)' });
+          } else {
+            if (price <= t.tp) toClose.push({ id: t.id, price: t.tp, reason: 'TP (Spike)' });
+            else if (price >= t.sl) toClose.push({ id: t.id, price: t.sl, reason: 'SL (Dérive)' });
+          }
+        }
+        toClose.forEach(c => {
+          closePaperTrade(c.id, c.price, c.reason);
+          showToast(`Trade clôturé (${c.reason})`, c.reason.startsWith('TP') ? 'gainx' : 'painx');
+        });
+        if (changed && currentView === 'paper') {
+          renderPaperTrading();
+        }
+        updateNavCounts();
+      }
+
+      function updateNavCounts() {
+        const el = document.getElementById('nav-open-count');
+        if (el) el.textContent = `(${paperState.open.length})`;
+      }
+
+      // =========================================================================
+      // 7. UI RENDERING (RADAR, ANALYSIS CHARTS, PAPER-TRADING, BRIDGE)
+      // =========================================================================
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const toast = document.createElement('div');
+        let borderCls = 'border-cyanquant/50 text-slate-200';
+        if (type === 'gainx') borderCls = 'border-gainx/70 text-gainx';
+        if (type === 'painx') borderCls = 'border-painx/70 text-painx';
+        toast.className = `pointer-events-auto panel ${borderCls} rounded px-3 py-2 text-xs font-medium shadow-lg smooth-t`;
+        toast.textContent = msg;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 200);
+        }, 3200);
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'info')).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'info');
+        } catch (e) {
+          showToast('Copie impossible', 'painx');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function renderRadar() {
+        const enabledConfigs = INDEX_CONFIGS.filter(c => settings.enabledIndices[c.symbol]);
+        let list = enabledConfigs.map(c => assets[c.symbol]);
+
+        if (radarFilter === 'GAINX') list = list.filter(a => a.family === 'GAINX');
+        else if (radarFilter === 'PAINX') list = list.filter(a => a.family === 'PAINX');
+        else if (radarFilter === 'ACTIVE') list = list.filter(a => a.status !== 'IDLE');
+
+        const rank = { PRE_SPIKE: 3, WATCH: 2, IDLE: 1 };
+        list.sort((a, b) => (rank[b.status] - rank[a.status]) || (b.tension - a.tension));
+
+        const preSpikes = enabledConfigs.map(c => assets[c.symbol]).filter(a => a.status === 'PRE_SPIKE');
+        const watches = enabledConfigs.map(c => assets[c.symbol]).filter(a => a.status === 'WATCH');
+
+        document.getElementById('radar-alert-count').textContent = preSpikes.length;
+        document.getElementById('radar-watch-count').textContent = watches.length;
+        document.getElementById('radar-lot-display').textContent = settings.lotSize.toFixed(2);
+
+        const globalEl = document.getElementById('radar-global-state');
+        if (preSpikes.length > 0) {
+          globalEl.textContent = `◆ ${preSpikes.length} Alerte(s) Pré-Spike`;
+          globalEl.className = 'font-semibold text-cyanquant';
+        } else if (watches.length > 0) {
+          globalEl.textContent = `▲ ${watches.length} Sous surveillance`;
+          globalEl.className = 'font-medium text-watchamber';
+        } else {
+          globalEl.textContent = '● Veille silencieuse';
+          globalEl.className = 'font-medium text-slate-400';
+        }
+
+        const spot = document.getElementById('active-signals-container');
+        if (preSpikes.length > 0) {
+          spot.classList.remove('hidden');
+          spot.innerHTML = preSpikes.map(a => {
+            const s = a.signal;
+            const isBuy = a.family === 'GAINX';
+            const cardCls = isBuy ? 'alert-gainx' : 'alert-painx';
+            const accentTxt = isBuy ? 'text-gainx' : 'text-painx';
+            const btnCls = isBuy ? 'bg-gainx text-obsidian hover:bg-gainx/90' : 'bg-painx text-white hover:bg-painx/90';
+            const mt5Payload = `${a.symbol} | ${s.direction} | Lot ${settings.lotSize.toFixed(2)} | Entrée ${s.entry.toFixed(2)} | SL ${s.sl.toFixed(2)} | TP ${s.tp.toFixed(2)}`;
+            return `
+              <div class="${cardCls} rounded-md p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-xs font-semibold ${accentTxt}">◆ PRÉ-SPIKE · ${s.label}</span>
+                    <span class="text-sm font-bold text-slate-100">${a.symbol}</span>
+                    <span class="text-xs text-slate-400 tabular">Tension ${a.tension}%</span>
+                  </div>
+                  <div class="text-xs text-slate-400 tabular">
+                    Ticks ${a.ticksSinceSpike} / ${a.avgTicks} · RSI(7) ${a.rsi7.toFixed(1)} · ATR(5) ${a.atr5.toFixed(2)} (Pct ${a.atrPercentile}%)
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs tabular">
+                  <div><div class="text-slate-400 text-[11px]">Entrée Marché</div><div class="font-semibold text-slate-100">${s.entry.toFixed(2)}</div></div>
+                  <div><div class="text-slate-400 text-[11px]">Entrée Limite</div><div class="text-slate-200">${s.limitEntry.toFixed(2)}</div></div>
+                  <div><div class="text-slate-400 text-[11px]">Stop-Loss</div><div class="text-painx font-medium">${s.sl.toFixed(2)} (-$${s.riskUsd.toFixed(2)})</div></div>
+                  <div><div class="text-slate-400 text-[11px]">Take-Profit</div><div class="text-gainx font-medium">${s.tp.toFixed(2)} (+$${s.rewardUsd.toFixed(2)})</div></div>
+                  <div><div class="text-slate-400 text-[11px]">Ratio R:R</div><div class="text-slate-100 font-semibold">1 : ${s.rr}</div></div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <button data-action="inspect" data-symbol="${a.symbol}" class="px-2.5 py-1.5 rounded text-xs font-medium bg-obsidian/70 border border-slateborder text-slate-200 hover:border-cyanquant smooth-t">Analyser</button>
+                  <button data-action="copy-mt5" data-payload="${mt5Payload}" class="px-2.5 py-1.5 rounded text-xs font-medium bg-obsidian/70 border border-slateborder text-slate-200 hover:border-cyanquant smooth-t">Copier MT5</button>
+                  <button data-action="open-paper" data-symbol="${a.symbol}" class="px-3 py-1.5 rounded text-xs font-semibold ${btnCls} smooth-t">Ouvrir en Paper-Trade</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          spot.classList.add('hidden');
+          spot.innerHTML = '';
+        }
+
+        const grid = document.getElementById('radar-grid');
+        if (!list.length) {
+          grid.innerHTML = `<div class="col-span-full panel-quiet rounded-md p-8 text-center text-xs text-slate-500">Aucun indice ne correspond au filtre sélectionné.</div>`;
+          return;
+        }
+
+        grid.innerHTML = list.map(a => {
+          const isBuy = a.family === 'GAINX';
+          let cardCls = 'panel-quiet text-slate-300';
+          let stateBadge = '<span class="text-slate-500">● Veille</span>';
+          let barColor = 'bg-slate-600';
+
+          if (a.status === 'PRE_SPIKE') {
+            cardCls = isBuy ? 'alert-gainx' : 'alert-painx';
+            stateBadge = `<span class="${isBuy ? 'text-gainx' : 'text-painx'} font-semibold">◆ Pré-Spike</span>`;
+            barColor = isBuy ? 'bg-gainx' : 'bg-painx';
+          } else if (a.status === 'WATCH') {
+            cardCls = 'watch-card';
+            stateBadge = '<span class="text-watchamber font-medium">▲ Surveillance</span>';
+            barColor = 'bg-watchamber';
+          }
+
+          return `
+            <div class="${cardCls} rounded-md p-3.5 flex flex-col justify-between gap-3 cursor-pointer hover:border-slate-600 smooth-t" data-action="inspect" data-symbol="${a.symbol}">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-sm font-semibold text-slate-100">${a.symbol}</div>
+                  <div class="text-[11px] mt-0.5">${stateBadge}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-sm font-semibold tabular text-slate-100">${a.price.toFixed(2)}</div>
+                  <div class="text-[11px] tabular text-slate-500">${isBuy ? 'Spike ↑' : 'Spike ↓'}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-[11px] pt-2 border-t border-slateborder/60">
+                <div>
+                  <div class="text-slate-500">Ticks / Moy.</div>
+                  <div class="tabular font-medium text-slate-200 mt-0.5">${a.ticksSinceSpike} / ${a.avgTicks}</div>
+                </div>
+                <div>
+                  <div class="text-slate-500">RSI(7)</div>
+                  <div class="tabular font-medium text-slate-200 mt-0.5">${a.rsi7.toFixed(1)}</div>
+                </div>
+                <div>
+                  <div class="text-slate-500">ATR(5)</div>
+                  <div class="tabular font-medium text-slate-200 mt-0.5">${a.atr5.toFixed(2)}</div>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-slate-500">Tension</span>
+                  <span class="tabular font-medium text-slate-300">${a.tension}%</span>
+                </div>
+                <div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full" style="width: ${a.tension}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // 8. ANALYSIS VIEW & VECTOR CANVAS CHARTS
+      // =========================================================================
+      function sizeCanvasToContainer(canvas) {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(200, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(80, Math.floor(rect.height * dpr));
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w: rect.width, h: rect.height };
+      }
+
+      function renderAnalysis() {
+        const asset = assets[selectedAnalysisSymbol];
+        if (!asset) return;
+
+        document.getElementById('an-price').textContent = asset.price.toFixed(2);
+        document.getElementById('an-ticks').textContent = `${asset.ticksSinceSpike} / ${asset.avgTicks}`;
+        document.getElementById('an-rsi').textContent = asset.rsi7.toFixed(1);
+        document.getElementById('an-atr').textContent = `${asset.atr5.toFixed(3)} (Pct ${asset.atrPercentile}%)`;
+        document.getElementById('an-tension').textContent = `${asset.tension}%`;
+        document.getElementById('an-candle-count').textContent = `${asset.candles.length} bougies M1`;
+        document.getElementById('an-rsi-bounds').textContent = `Seuils : ${settings.gainxMaxRsi} / ${settings.painxMinRsi}`;
+        document.getElementById('an-atr-pct').textContent = `Percentile : ${asset.atrPercentile}% (Max ${settings.atrPercentileMax}%)`;
+
+        const badge = document.getElementById('analysis-status-badge');
+        if (asset.status === 'PRE_SPIKE') {
+          badge.textContent = `◆ Pré-Spike (${asset.signal.label})`;
+          badge.className = `text-xs font-semibold ${asset.family === 'GAINX' ? 'text-gainx' : 'text-painx'}`;
+        } else if (asset.status === 'WATCH') {
+          badge.textContent = '▲ Surveillance';
+          badge.className = 'text-xs font-medium text-watchamber';
+        } else {
+          badge.textContent = '● Veille';
+          badge.className = 'text-xs font-medium text-slate-400';
+        }
+
+        const s = asset.signal || buildTradePlan(asset);
+        document.getElementById('an-plan-box').innerHTML = `
+          <div class="flex justify-between py-1 border-b border-slateborder/60"><span class="text-slate-400">Direction</span><span class="font-semibold ${asset.family === 'GAINX' ? 'text-gainx' : 'text-painx'}">${s.label}</span></div>
+          <div class="flex justify-between py-1 border-b border-slateborder/60"><span class="text-slate-400">Entrée Marché</span><span class="tabular text-slate-100">${s.entry.toFixed(2)}</span></div>
+          <div class="flex justify-between py-1 border-b border-slateborder/60"><span class="text-slate-400">Entrée Limite</span><span class="tabular text-slate-200">${s.limitEntry.toFixed(2)}</span></div>
+          <div class="flex justify-between py-1 border-b border-slateborder/60"><span class="text-slate-400">Stop-Loss</span><span class="tabular text-painx">${s.sl.toFixed(2)} (${s.slPoints} pts)</span></div>
+          <div class="flex justify-between py-1 border-b border-slateborder/60"><span class="text-slate-400">Take-Profit</span><span class="tabular text-gainx">${s.tp.toFixed(2)} (${s.tpPoints} pts)</span></div>
+          <div class="flex justify-between py-1 border-b border-slateborder/60"><span class="text-slate-400">Risque / Gain</span><span class="tabular text-slate-100">-$${s.riskUsd.toFixed(2)} / +$${s.rewardUsd.toFixed(2)}</span></div>
+          <div class="flex justify-between py-1"><span class="text-slate-400">Ratio R:R</span><span class="tabular font-semibold text-cyanquant">1 : ${s.rr}</span></div>
+        `;
+
+        drawM1Chart(asset);
+        drawRsiChart(asset);
+        drawAtrChart(asset);
+      }
+
+      function drawM1Chart(asset) {
+        const canvas = document.getElementById('chart-m1');
+        if (!canvas || !canvas.parentElement) return;
+        const { ctx, w, h } = sizeCanvasToContainer(canvas);
+
+        ctx.clearRect(0, 0, w, h);
+        const bars = asset.candles.slice(-36);
+        if (asset.currentCandle) bars.push(asset.currentCandle);
+        if (!bars.length) return;
+
+        let minP = Infinity, maxP = -Infinity;
+        bars.forEach(b => { minP = Math.min(minP, b.low); maxP = Math.max(maxP, b.high); });
+        if (asset.status !== 'IDLE' && asset.signal) {
+          minP = Math.min(minP, asset.signal.sl, asset.signal.tp);
+          maxP = Math.max(maxP, asset.signal.sl, asset.signal.tp);
+        }
+        const pad = Math.max(1, (maxP - minP) * 0.12);
+        minP -= pad;
+        maxP += pad;
+
+        const padLeft = 8, padRight = 56, padTop = 12, padBot = 16;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBot;
+        const yOf = p => padTop + ((maxP - p) / Math.max(0.001, maxP - minP)) * plotH;
+
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 1;
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#64748B';
+        for (let i = 0; i <= 4; i++) {
+          const val = minP + ((maxP - minP) * i) / 4;
+          const y = yOf(val);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(w - padRight, y);
+          ctx.stroke();
+          ctx.fillText(val.toFixed(1), w - padRight + 6, y + 3);
+        }
+
+        const stepX = plotW / Math.max(1, bars.length);
+        const candleW = Math.max(3, Math.min(12, stepX * 0.65));
+        bars.forEach((b, idx) => {
+          const cx = padLeft + idx * stepX + stepX / 2;
+          const isUp = b.close >= b.open;
+          const col = isUp ? '#10B981' : '#EF4444';
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.lineWidth = 1;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, yOf(b.high));
+          ctx.lineTo(cx, yOf(b.low));
+          ctx.stroke();
+
+          const yTop = yOf(Math.max(b.open, b.close));
+          const yBot = yOf(Math.min(b.open, b.close));
+          ctx.fillRect(cx - candleW / 2, yTop, candleW, Math.max(1.5, yBot - yTop));
+        });
+
+        if (asset.status !== 'IDLE' && asset.signal) {
+          const levels = [
+            { p: asset.signal.entry, col: '#06B6D4', label: 'ENT' },
+            { p: asset.signal.sl, col: '#EF4444', label: 'SL' },
+            { p: asset.signal.tp, col: '#10B981', label: 'TP' }
+          ];
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          levels.forEach(lv => {
+            const y = yOf(lv.p);
+            ctx.strokeStyle = lv.col;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(w - padRight, y);
+            ctx.stroke();
+            ctx.fillStyle = lv.col;
+            ctx.fillText(`${lv.label} ${lv.p.toFixed(1)}`, padLeft + 4, y - 3);
+          });
+          ctx.restore();
+        }
+      }
+
+      function drawRsiChart(asset) {
+        const canvas = document.getElementById('chart-rsi');
+        if (!canvas || !canvas.parentElement) return;
+        const { ctx, w, h } = sizeCanvasToContainer(canvas);
+        ctx.clearRect(0, 0, w, h);
+        const series = asset.rsiSeries.slice(-36);
+        if (series.length < 2) return;
+
+        const yOf = v => 6 + ((100 - v) / 100) * (h - 12);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(0, yOf(settings.painxMinRsi));
+        ctx.lineTo(w, yOf(settings.painxMinRsi));
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(0, yOf(settings.gainxMaxRsi));
+        ctx.lineTo(w, yOf(settings.gainxMaxRsi));
+        ctx.stroke();
+
+        ctx.strokeStyle = '#06B6D4';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        series.forEach((v, idx) => {
+          const x = (idx / (series.length - 1)) * w;
+          const y = yOf(v);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      function drawAtrChart(asset) {
+        const canvas = document.getElementById('chart-atr');
+        if (!canvas || !canvas.parentElement) return;
+        const { ctx, w, h } = sizeCanvasToContainer(canvas);
+        ctx.clearRect(0, 0, w, h);
+        const series = asset.atrSeries.slice(-36);
+        if (series.length < 2) return;
+
+        const maxV = Math.max(...series, 0.1);
+        const minV = Math.min(...series, 0);
+        const range = Math.max(0.01, maxV - minV);
+        const barW = Math.max(2, (w / series.length) - 2);
+
+        series.forEach((v, idx) => {
+          const x = (idx / series.length) * w;
+          const barH = Math.max(2, ((v - minV) / range) * (h - 10));
+          ctx.fillStyle = asset.atrPercentile <= settings.atrPercentileMax ? '#F59E0B' : '#334155';
+          ctx.fillRect(x, h - barH, barW, barH);
+        });
+      }
+
+      function renderPaperTrading() {
+        const open = paperState.open;
+        const closed = paperState.closed;
+
+        const openPnl = open.reduce((sum, t) => sum + t.pnl, 0);
+        const netPnl = closed.reduce((sum, t) => sum + t.pnl, 0);
+        const wins = closed.filter(t => t.pnl > 0);
+        const losses = closed.filter(t => t.pnl <= 0);
+        const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
+        const grossLoss = Math.abs(losses.reduce((s, t) => s + t.pnl, 0));
+        const winrate = closed.length ? (wins.length / closed.length) * 100 : 0;
+        const pf = grossLoss > 0 ? (grossWin / grossLoss) : (grossWin > 0 ? 9.99 : 0);
+
+        const netEl = document.getElementById('pt-net-pnl');
+        netEl.textContent = `${netPnl >= 0 ? '+' : '-'}$${Math.abs(netPnl).toFixed(2)}`;
+        netEl.className = `text-lg font-semibold tabular mt-0.5 ${netPnl >= 0 ? 'text-gainx' : 'text-painx'}`;
+
+        const openEl = document.getElementById('pt-open-pnl');
+        openEl.textContent = `${openPnl >= 0 ? '+' : '-'}$${Math.abs(openPnl).toFixed(2)}`;
+        openEl.className = `text-lg font-semibold tabular mt-0.5 ${openPnl >= 0 ? 'text-gainx' : 'text-painx'}`;
+
+        document.getElementById('pt-winrate').textContent = `${winrate.toFixed(1)}%`;
+        document.getElementById('pt-pf').textContent = pf.toFixed(2);
+        document.getElementById('pt-closed-count').textContent = closed.length;
+        document.getElementById('pt-open-badge').textContent = `${open.length} active(s)`;
+
+        const openTbody = document.getElementById('pt-open-tbody');
+        if (!open.length) {
+          openTbody.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-slate-500 font-sans">Aucune position ouverte. Ouvrez un trade depuis une Alerte Pré-Spike ou la vue Analyse M1.</td></tr>`;
+        } else {
+          openTbody.innerHTML = open.map(t => `
+            <tr class="hover:bg-obsidian/40">
+              <td class="px-4 py-2.5 font-sans font-medium text-slate-100">${t.symbol}</td>
+              <td class="px-4 py-2.5 font-semibold ${t.direction === 'BUY' ? 'text-gainx' : 'text-painx'}">${t.direction}</td>
+              <td class="px-4 py-2.5 text-slate-300">${t.lot.toFixed(2)}</td>
+              <td class="px-4 py-2.5 text-slate-300">${t.entry.toFixed(2)}</td>
+              <td class="px-4 py-2.5 text-slate-100">${t.current.toFixed(2)}</td>
+              <td class="px-4 py-2.5 text-slate-400">${t.sl.toFixed(2)} / ${t.tp.toFixed(2)}</td>
+              <td class="px-4 py-2.5 font-semibold ${t.pnl >= 0 ? 'text-gainx' : 'text-painx'}">${t.pnl >= 0 ? '+' : '-'}$${Math.abs(t.pnl).toFixed(2)}</td>
+              <td class="px-4 py-2.5 text-right">
+                <button data-action="close-paper" data-id="${t.id}" class="px-2 py-1 rounded bg-obsidian border border-slateborder text-slate-300 hover:border-painx hover:text-painx font-sans text-[11px]">Clôturer</button>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        const closedTbody = document.getElementById('pt-closed-tbody');
+        if (!closed.length) {
+          closedTbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500 font-sans">Aucun trade clôturé pour le moment.</td></tr>`;
+        } else {
+          closedTbody.innerHTML = closed.slice(0, 40).map(t => `
+            <tr class="hover:bg-obsidian/40">
+              <td class="px-4 py-2 text-slate-400">${t.closedAt}</td>
+              <td class="px-4 py-2 font-sans font-medium text-slate-200">${t.symbol}</td>
+              <td class="px-4 py-2 ${t.direction === 'BUY' ? 'text-gainx' : 'text-painx'}">${t.direction}</td>
+              <td class="px-4 py-2 text-slate-300">${t.entry.toFixed(2)} → ${t.exit.toFixed(2)}</td>
+              <td class="px-4 py-2 font-sans text-slate-400">${t.reason}</td>
+              <td class="px-4 py-2 text-right font-semibold ${t.pnl >= 0 ? 'text-gainx' : 'text-painx'}">${t.pnl >= 0 ? '+' : '-'}$${Math.abs(t.pnl).toFixed(2)}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      function renderBridge() {
+        const url = document.getElementById('bridge-url-input').value.trim() || 'https://votre-passerelle-mt5.exemple/api/ticks';
+        const tokenInput = document.getElementById('bridge-token-input');
+        if (!tokenInput.value) tokenInput.value = mt5Token;
+        const activeSyms = INDEX_CONFIGS.filter(c => settings.enabledIndices[c.symbol]).map(c => `"${c.symbol}"`).join(', ');
+
+        const pyCode = `import os
+import time
+import requests
+import MetaTrader5 as mt5
+
+API_URL = "${url}"
+BRIDGE_TOKEN = os.getenv("MT5_BRIDGE_TOKEN", "${tokenInput.value}")
+SYMBOLS = [${activeSyms}]
+
+if not mt5.initialize():
+    raise RuntimeError(f"Erreur MT5 initialize: {mt5.last_error()}")
+
+for sym in SYMBOLS:
+    mt5.symbol_select(sym, True)
+
+headers = {
+    "Authorization": f"Bearer {BRIDGE_TOKEN}",
+    "Content-Type": "application/json"
+}
+
+last_times = {}
+print("Pont MT5 -> PulseRadar Quant actif...")
+
+try:
+    while True:
+        batch = []
+        for sym in SYMBOLS:
+            tick = mt5.symbol_info_tick(sym)
+            if tick and tick.time_msc != last_times.get(sym):
+                last_times[sym] = tick.time_msc
+                batch.append({
+                    "symbol": sym,
+                    "bid": float(tick.bid),
+                    "ask": float(tick.ask),
+                    "time": int(tick.time_msc)
+                })
+        if batch:
+            requests.post(API_URL, json={"ticks": batch}, headers=headers, timeout=2)
+        time.sleep(0.15)
+finally:
+    mt5.shutdown()`;
+
+        document.getElementById('python-script-preview').textContent = pyCode;
+      }
+
+      function renderAll() {
+        updateNavCounts();
+        if (currentView === 'radar') renderRadar();
+        else if (currentView === 'analysis') renderAnalysis();
+        else if (currentView === 'paper') renderPaperTrading();
+        else if (currentView === 'bridge') renderBridge();
+
+        const speedLabel = simSpeed === 0 ? 'En pause' : `Simulateur ×${simSpeed}`;
+        const activeCount = INDEX_CONFIGS.filter(c => settings.enabledIndices[c.symbol]).length;
+        document.getElementById('header-status-meta').textContent = `${speedLabel} · ${activeCount} actifs`;
+      }
+
+      // =========================================================================
+      // 9. SETTINGS DRAWER & CONTROLS
+      // =========================================================================
+      function populateSettingsForm() {
+        document.getElementById('set-watch-mult').value = settings.watchMultiplier;
+        document.getElementById('set-alert-mult').value = settings.alertMultiplier;
+        document.getElementById('set-gainx-rsi').value = settings.gainxMaxRsi;
+        document.getElementById('set-painx-rsi').value = settings.painxMinRsi;
+        document.getElementById('set-atr-pct').value = settings.atrPercentileMax;
+        document.getElementById('set-lot').value = settings.lotSize;
+        document.getElementById('set-sl-mode').value = settings.slMode;
+        document.getElementById('set-sl-points').value = settings.slFixedPoints;
+        document.getElementById('set-tp-mult').value = settings.tpMultiplier;
+        document.getElementById('set-limit-offset').value = settings.limitOffsetPoints;
+        document.getElementById('set-auto-paper').checked = Boolean(settings.autoPaperTrade);
+        document.getElementById('set-volume').value = settings.soundVolume;
+        document.getElementById('set-volume-label').textContent = `${Math.round(settings.soundVolume * 100)}%`;
+
+        const list = document.getElementById('settings-indices-list');
+        list.innerHTML = INDEX_CONFIGS.map(c => `
+          <label class="flex items-center gap-2 bg-obsidian border border-slateborder rounded px-2.5 py-1.5 cursor-pointer">
+            <input type="checkbox" data-setting-index="${c.symbol}" ${settings.enabledIndices[c.symbol] ? 'checked' : ''} class="rounded bg-slatepanel border-slateborder text-cyanquant focus:ring-0" />
+            <span class="text-slate-200">${c.symbol}</span>
+          </label>
+        `).join('');
+      }
+
+      function applySettingsFromForm() {
+        settings.watchMultiplier = Math.max(0.5, Number(document.getElementById('set-watch-mult').value) || 0.9);
+        settings.alertMultiplier = Math.max(settings.watchMultiplier + 0.05, Number(document.getElementById('set-alert-mult').value) || 1.15);
+        settings.gainxMaxRsi = Math.min(50, Math.max(10, Number(document.getElementById('set-gainx-rsi').value) || 28));
+        settings.painxMinRsi = Math.max(50, Math.min(90, Number(document.getElementById('set-painx-rsi').value) || 72));
+        settings.atrPercentileMax = Math.min(95, Math.max(5, Number(document.getElementById('set-atr-pct').value) || 40));
+        settings.lotSize = Math.max(0.01, Number(document.getElementById('set-lot').value) || 0.01);
+        settings.slMode = document.getElementById('set-sl-mode').value;
+        settings.slFixedPoints = Math.max(1, Number(document.getElementById('set-sl-points').value) || 4.5);
+        settings.tpMultiplier = Math.max(0.3, Number(document.getElementById('set-tp-mult').value) || 0.85);
+        settings.limitOffsetPoints = Math.max(0, Number(document.getElementById('set-limit-offset').value) || 0.8);
+        settings.autoPaperTrade = document.getElementById('set-auto-paper').checked;
+        settings.soundVolume = Number(document.getElementById('set-volume').value);
+
+        document.querySelectorAll('[data-setting-index]').forEach(cb => {
+          settings.enabledIndices[cb.getAttribute('data-setting-index')] = cb.checked;
+        });
+
+        safeSaveJSON(STORAGE_KEYS.SETTINGS, settings);
+        Object.values(assets).forEach(evaluateAssetState);
+        closeSettingsDrawer();
+        renderAll();
+        showToast('Réglages algorithmiques appliqués', 'info');
+      }
+
+      function openSettingsDrawer() {
+        populateSettingsForm();
+        document.getElementById('settings-backdrop').classList.remove('hidden');
+        document.getElementById('settings-drawer').classList.remove('translate-x-full');
+      }
+
+      function closeSettingsDrawer() {
+        document.getElementById('settings-backdrop').classList.add('hidden');
+        document.getElementById('settings-drawer').classList.add('translate-x-full');
+      }
+
+      function switchView(viewName) {
+        currentView = viewName;
+        document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+        const target = document.getElementById(`view-${viewName}`);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.getAttribute('data-view') === viewName;
+          if (active) {
+            btn.classList.add('text-cyanquant', 'bg-cyanquant/10');
+            btn.classList.remove('text-slate-400');
+          } else {
+            btn.classList.remove('text-cyanquant', 'bg-cyanquant/10');
+            btn.classList.add('text-slate-400');
+          }
+        });
+        renderAll();
+      }
+
+      function setSimulationSpeed(speed) {
+        simSpeed = speed;
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+          const s = Number(btn.getAttribute('data-speed'));
+          if (s === speed) {
+            btn.classList.add('bg-cyanquant/15', 'text-cyanquant', 'font-medium');
+            btn.classList.remove('text-slate-400');
+          } else {
+            btn.classList.remove('bg-cyanquant/15', 'text-cyanquant', 'font-medium');
+            btn.classList.add('text-slate-400');
+          }
+        });
+        restartSimLoop();
+        renderAll();
+      }
+
+      function restartSimLoop() {
+        if (simTimer) {
+          clearInterval(simTimer);
+          simTimer = null;
+        }
+        if (simSpeed === 0) return;
+        const intervalMs = 280;
+        simTimer = setInterval(() => {
+          const steps = simSpeed;
+          INDEX_CONFIGS.forEach(cfg => {
+            if (!settings.enabledIndices[cfg.symbol]) return;
+            const asset = assets[cfg.symbol];
+            for (let k = 0; k < steps; k++) {
+              stepAssetPrice(asset, false);
+            }
+          });
+          if (currentView === 'radar') renderRadar();
+          else if (currentView === 'analysis') renderAnalysis();
+        }, intervalMs);
+      }
+
+      // =========================================================================
+      // 10. BOOTSTRAP & EVENT LISTENERS
+      // =========================================================================
+      function init() {
+        INDEX_CONFIGS.forEach(cfg => {
+          assets[cfg.symbol] = createInitialAsset(cfg);
+        });
+
+        const symSelect = document.getElementById('analysis-symbol-select');
+        symSelect.innerHTML = INDEX_CONFIGS.map(c => `<option value="${c.symbol}">${c.symbol}</option>`).join('');
+        symSelect.value = selectedAnalysisSymbol;
+        symSelect.addEventListener('change', (e) => {
+          selectedAnalysisSymbol = e.target.value;
+          renderAnalysis();
+        });
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+        });
+
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+          btn.addEventListener('click', () => setSimulationSpeed(Number(btn.getAttribute('data-speed'))));
+        });
+
+        document.getElementById('btn-force-compression').addEventListener('click', () => {
+          ensureAudioContext();
+          forceCompressionOnSymbol(currentView === 'analysis' ? selectedAnalysisSymbol : null);
+        });
+
+        const muteBtn = document.getElementById('btn-mute');
+        muteBtn.addEventListener('click', () => {
+          ensureAudioContext();
+          settings.soundEnabled = !settings.soundEnabled;
+          safeSaveJSON(STORAGE_KEYS.SETTINGS, settings);
+          const icon = document.getElementById('icon-sound');
+          icon.setAttribute('data-lucide', settings.soundEnabled ? 'volume-2' : 'volume-x');
+          if (window.lucide) window.lucide.createIcons();
+          showToast(settings.soundEnabled ? 'Alarme sonore activée' : 'Alarme sonore coupée', 'info');
+        });
+
+        document.getElementById('radar-filter').addEventListener('change', (e) => {
+          radarFilter = e.target.value;
+          renderRadar();
+        });
+
+        document.getElementById('view-radar').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          ensureAudioContext();
+          const action = btn.getAttribute('data-action');
+          const sym = btn.getAttribute('data-symbol');
+          if (action === 'inspect' && sym) {
+            selectedAnalysisSymbol = sym;
+            symSelect.value = sym;
+            switchView('analysis');
+          } else if (action === 'open-paper' && sym) {
+            openPaperTrade(sym, false);
+          } else if (action === 'copy-mt5') {
+            copyTextToClipboard(btn.getAttribute('data-payload'), 'Plan de trade MT5 copié');
+          }
+        });
+
+        document.getElementById('view-paper').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action="close-paper"]');
+          if (!btn) return;
+          closePaperTrade(btn.getAttribute('data-id'), undefined, 'Manuel');
+          renderPaperTrading();
+          updateNavCounts();
+          showToast('Position clôturée manuellement', 'info');
+        });
+
+        document.getElementById('btn-an-force').addEventListener('click', () => {
+          ensureAudioContext();
+          forceCompressionOnSymbol(selectedAnalysisSymbol);
+        });
+        document.getElementById('btn-an-paper').addEventListener('click', () => {
+          openPaperTrade(selectedAnalysisSymbol, false);
+        });
+
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+          if (!paperState.closed.length) {
+            showToast('Aucun trade clôturé à exporter', 'info');
+            return;
+          }
+          const rows = ['Heure,Indice,Sens,Lot,Entree,Sortie,Motif,PnL'];
+          paperState.closed.forEach(t => {
+            rows.push(`${t.closedAt},${t.symbol},${t.direction},${t.lot},${t.entry},${t.exit},${t.reason},${t.pnl}`);
+          });
+          const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'pulseradar_paper_trades.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('btn-clear-history').addEventListener('click', () => {
+          paperState = { open: [], closed: [] };
+          safeSaveJSON(STORAGE_KEYS.PAPER, paperState);
+          renderPaperTrading();
+          updateNavCounts();
+          showToast('Journal réinitialisé', 'info');
+        });
+
+        document.getElementById('bridge-url-input').addEventListener('input', renderBridge);
+        document.getElementById('bridge-token-input').addEventListener('input', (e) => {
+          mt5Token = e.target.value;
+          safeSaveJSON(STORAGE_KEYS.TOKEN, mt5Token);
+          renderBridge();
+        });
+        document.getElementById('btn-regen-token').addEventListener('click', () => {
+          mt5Token = generateRandomToken();
+          document.getElementById('bridge-token-input').value = mt5Token;
+          safeSaveJSON(STORAGE_KEYS.TOKEN, mt5Token);
+          renderBridge();
+          showToast('Nouveau jeton généré', 'info');
+        });
+        document.getElementById('btn-copy-python').addEventListener('click', () => {
+          copyTextToClipboard(document.getElementById('python-script-preview').textContent, 'Script Python copié');
+        });
+        document.getElementById('btn-download-python').addEventListener('click', () => {
+          const code = document.getElementById('python-script-preview').textContent;
+          const blob = new Blob([code], { type: 'text/x-python;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'mt5_bridge.py';
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('tick-import-file').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const text = String(reader.result || '').trim();
+              let count = 0;
+              if (text.startsWith('[') || text.startsWith('{')) {
+                const parsed = JSON.parse(text);
+                const list = Array.isArray(parsed) ? parsed : (parsed.ticks || []);
+                list.forEach(item => {
+                  const p = Number(item.bid ?? item.price);
+                  if (assets[item.symbol] && Number.isFinite(p)) {
+                    ingestExternalTick(item.symbol, p);
+                    count++;
+                  }
+                });
+              } else {
+                text.split(/\r?\n/).forEach(line => {
+                  const parts = line.split(/[;,]/).map(s => s.trim());
+                  if (parts.length >= 2 && assets[parts[0]]) {
+                    const p = Number(parts[1]);
+                    if (Number.isFinite(p)) {
+                      ingestExternalTick(parts[0], p);
+                      count++;
+                    }
+                  }
+                });
+              }
+              document.getElementById('import-status').textContent = `${count} tick(s) injecté(s) depuis ${file.name}.`;
+              showToast(`${count} ticks importés`, 'info');
+              renderAll();
+            } catch (err) {
+              document.getElementById('import-status').textContent = 'Erreur de lecture du fichier.';
+              showToast('Format de fichier invalide', 'painx');
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('btn-open-settings').addEventListener('click', openSettingsDrawer);
+        document.getElementById('btn-close-settings').addEventListener('click', closeSettingsDrawer);
+        document.getElementById('settings-backdrop').addEventListener('click', closeSettingsDrawer);
+        document.getElementById('btn-save-settings').addEventListener('click', applySettingsFromForm);
+        document.getElementById('btn-reset-settings').addEventListener('click', () => {
+          settings = Object.assign({}, DEFAULT_SETTINGS, { enabledIndices: Object.assign({}, DEFAULT_SETTINGS.enabledIndices) });
+          safeSaveJSON(STORAGE_KEYS.SETTINGS, settings);
+          populateSettingsForm();
+          Object.values(assets).forEach(evaluateAssetState);
+          renderAll();
+          showToast('Réglages par défaut restaurés', 'info');
+        });
+        document.getElementById('set-volume').addEventListener('input', (e) => {
+          document.getElementById('set-volume-label').textContent = `${Math.round(Number(e.target.value) * 100)}%`;
+        });
+        document.getElementById('btn-test-gainx-sound').addEventListener('click', () => {
+          ensureAudioContext();
+          settings.soundEnabled = true;
+          playAlertTone('GAINX');
+        });
+        document.getElementById('btn-test-painx-sound').addEventListener('click', () => {
+          ensureAudioContext();
+          settings.soundEnabled = true;
+          playAlertTone('PAINX');
+        });
+
+        window.addEventListener('resize', () => {
+          if (currentView === 'analysis') renderAnalysis();
+        });
+
+        if (window.lucide) window.lucide.createIcons();
+        renderAll();
+        restartSimLoop();
+
+        // Connexion automatique au flux SSE si servi par Express
+        if (window.location.protocol.startsWith('http') && typeof EventSource !== 'undefined') {
+          try {
+            const es = new EventSource('/api/stream');
+            let liveMode = false;
+            es.onmessage = (ev) => {
+              const msg = JSON.parse(ev.data);
+              const list = msg.ticks || msg.buffered || [];
+              if (msg.type === 'ticks' && list.length && !liveMode) {
+                liveMode = true;
+                setSimulationSpeed(0);
+                showToast('Flux MT5 Live connecté via SSE', 'gainx');
+              }
+              if (list.length) {
+                list.forEach(t => ingestExternalTick(t.symbol, Number(t.price)));
+                renderAll();
+              }
+            };
+          } catch (e) { /* mode autonome */ }
+        }
+      }
+
+      window.addEventListener('load', init);
+    })();
+  </script>
+</body>
+</html>
